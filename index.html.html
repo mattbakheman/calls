@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تطبيق مكالمات الفيديو | 10 أشخاص</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🎥 تطبيق مكالمات الفيديو الخاص</h1>
+        <p style="color: #94a3b8;">تطبيق مغلق لـ 10 أشخاص كحد أقصى</p>
+
+        <div class="controls">
+            <div id="my-id-container">
+                <span>رقم غرفتك المميز: </span>
+                <b id="my-id" style="color: #38bdf8;">جاري التحميل...</b>
+            </div>
+            
+            <div class="input-group">
+                <input type="text" id="receiver-id" placeholder="أدخل رقم غرفة صديقك هنا...">
+                <button id="call-btn">اتصال فيديو 📞</button>
+            </div>
+        </div>
+
+        <div class="video-grid" id="video-grid">
+            <div class="video-box">
+                <span class="label">أنت</span>
+                <video id="my-video" autoplay muted playsinline></video>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const myIdDisplay = document.getElementById('my-id');
+        const receiverIdInput = document.getElementById('receiver-id');
+        const callBtn = document.getElementById('call-btn');
+        const videoGrid = document.getElementById('video-grid');
+        const myVideo = document.getElementById('my-video');
+
+        let myStream;
+        // إنشاء اتصال PeerJS مجاني
+        // إضافة سرفرات TURN و STUN لربط الأجهزة دولياً
+        const peer = new Peer({
+            config: {
+                'iceServers': [
+                    { 'urls': 'stun:stun.l.google.com:19302' }, // سيرفر جوجل المجاني
+                    {
+                        'urls': 'turn:openrelay.metered.ca:443',
+                        'username': 'openrelayproject',
+                        'credential': 'openrelayproject'
+                    },
+                    {
+                        'urls': 'turn:openrelay.metered.ca:80',
+                        'username': 'openrelayproject',
+                        'credential': 'openrelayproject'
+                    }
+                ]
+            }
+        });
+
+        // 1. تشغيل كاميرا المستخدم فور الدخول
+        navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+            .then(stream => {
+                myStream = stream;
+                myVideo.srcObject = stream;
+            })
+            .catch(err => alert('برجاء السماح بالوصول للكاميرا والمايك!'));
+
+        // 2. إظهار الـ ID الخاص بيك للغرفة
+        peer.on('open', id => {
+            myIdDisplay.innerText = id;
+        });
+
+        // 3. استقبال مكالمة من صديق
+        peer.on('call', call => {
+            call.answer(myStream); // الرد بالفيديو بتاعي
+            setupVideoCall(call);
+        });
+
+        // 4. عند الضغط على زر الاتصال بصديق
+        callBtn.addEventListener('click', () => {
+            const remoteId = receiverIdInput.value.trim();
+            if (!remoteId) return alert('أدخل رقم غرفة صديقك أولاً!');
+            
+            const call = peer.call(remoteId, myStream);
+            setupVideoCall(call);
+        });
+
+        // دالة لإضافة كاميرا الشخص التاني في الشبكة
+        function setupVideoCall(call) {
+            call.on('stream', remoteStream => {
+                // التأكد إن الكاميرا مش مضافة قبل كده
+                if (!document.getElementById(call.peer)) {
+                    const videoBox = document.createElement('div');
+                    videoBox.classList.add('video-box');
+                    videoBox.id = call.peer;
+                    videoBox.innerHTML = `<span class="label">صديق</span>`;
+                    
+                    const videoElement = document.createElement('video');
+                    videoElement.srcObject = remoteStream;
+                    videoElement.autoplay = true;
+                    videoElement.playsinline = true;
+                    
+                    videoBox.appendChild(videoElement);
+                    videoGrid.appendChild(videoBox);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
